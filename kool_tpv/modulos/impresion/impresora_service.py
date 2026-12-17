@@ -6,6 +6,7 @@ from kool_tpv.modulos.impresion.venta_fidelizacion_ticket_generator import Venta
 from kool_tpv.modulos.impresion.descuento_ticket_generator import DescuentoTicketGenerator
 from kool_tpv.modulos.impresion.nivel_ticket_generator import NivelTicketGenerator
 from kool_tpv.modulos.impresion.cierre_ticket_generator import CierreTicketGenerator
+from kool_tpv.modulos.impresion.venta_regalo_ticket_generator import VentaRegaloTicketGenerator
 from kool_tpv.modulos.impresion.ticket_type import TicketType
 import logging
 from typing import Optional
@@ -31,6 +32,7 @@ class ImpresoraService:
         self.descuento_ticket_generator = DescuentoTicketGenerator()
         self.nivel_ticket_generator = NivelTicketGenerator()
         self.cierre_ticket_generator = CierreTicketGenerator()
+        self.venta_regalo_ticket_generator = VentaRegaloTicketGenerator()
         self.logger = logging.getLogger(__name__)
 
         # Si no se especifica modo o codepage, intentar cargar de BD
@@ -721,6 +723,81 @@ class ImpresoraService:
 
         except Exception:
             logging.exception(f'Error generando ticket desde ID {ticket_id}')
+            return None
+
+    def generar_ticket_regalo_desde_id(self, ticket_id: int, regalo_data: dict) -> Optional[str]:
+        """Generar el ticket regalo desde ID (versión sin precios de una venta).
+
+        Solo lista las líneas de venta (nunca descuentos ni devoluciones) y
+        necesita el registro del ticket regalo ya emitido para imprimir el
+        código y la caducidad.
+
+        Args:
+            ticket_id: ID del ticket de venta
+            regalo_data: dict con 'codigo' y 'fecha_caducidad'
+
+        Returns:
+            Texto del ticket regalo, o None si no existe
+        """
+        try:
+            ticket_row = self.db.fetch_one(
+                "SELECT num_ticket, created_at, cajero FROM tickets WHERE id = ?",
+                (ticket_id,)
+            )
+            if not ticket_row:
+                return None
+
+            lines = self.db.fetch_all(
+                "SELECT nombre, cantidad, line_tipo FROM ticket_lines WHERE ticket_id = ?",
+                (ticket_id,)
+            )
+
+            items = []
+            for line in lines or []:
+                line_tipo = str(line[2] or 'venta').lower()
+                if line_tipo != 'venta':
+                    continue
+                try:
+                    cantidad = int(float(line[1])) if line[1] else 1
+                except Exception:
+                    cantidad = 1
+                items.append({'nombre': line[0], 'cantidad': cantidad})
+
+            # Fecha/hora de la venta en hora local (igual que el ticket normal)
+            fecha, hora = '', ''
+            try:
+                from kool_tpv.utils.time_utils import utc_str_to_local_str
+                fecha_completa = utc_str_to_local_str(ticket_row[1] or '')
+                if ' ' in fecha_completa:
+                    fecha, hora = fecha_completa.split(' ', 1)
+                else:
+                    fecha = fecha_completa
+            except Exception:
+                fecha_completa = ticket_row[1] or ''
+                if ' ' in fecha_completa:
+                    fecha, hora = fecha_completa.split(' ', 1)
+                else:
+                    fecha = fecha_completa
+
+            ticket_data = {
+                'num_ticket': ticket_row[0],
+                'fecha': fecha,
+                'hora': hora,
+                'cajero': ticket_row[2],
+            }
+
+            ticket_text = self.venta_regalo_ticket_generator.generate(
+                self.config, ticket_data, items, regalo_data)
+
+            if self.imprimir_en_consola and ticket_text:
+                print("\n" + "="*50)
+                print(ticket_text)
+                print("="*50 + "\n")
+
+            return ticket_text
+
+        except Exception:
+            logging.exception(f'Error generando ticket regalo desde ID {ticket_id}')
             return None
 
     def generar_cierre_desde_id(self, cierre_id: int, print_options: Optional[dict] = None) -> Optional[str]:

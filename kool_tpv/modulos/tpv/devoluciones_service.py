@@ -30,6 +30,9 @@ class DevolucionesService:
     def end_devolucion(self) -> None:
         try:
             setattr(self.carrito, '_devolucion_active', False)
+            # Si se cancela la devolución, el ticket regalo escaneado queda
+            # desatado sin consumirse: el papel sigue sirviendo.
+            setattr(self.carrito, '_ticket_regalo_pendiente', None)
             logging.info('DevolucionesService: devolucion finalizada (ventas permitidas)')
         except Exception:
             logging.exception('Error finalizando devolucion')
@@ -210,6 +213,20 @@ class DevolucionesService:
             processor = DevolucionProcessor(self.db)
             ticket_id = processor.process(**payload)
             num_ticket = None
+
+            # Si la devolución venía de un ticket regalo escaneado, queda
+            # canjeado: el papel ya no sirve para más cambios.
+            try:
+                regalo = getattr(self.carrito, '_ticket_regalo_pendiente', None)
+                if regalo:
+                    from kool_tpv.modulos.ticket.ticket_regalo_service import TicketRegaloService
+                    TicketRegaloService(self.db).marcar_canjeado(
+                        regalo['codigo'], str(ticket_id))
+                    setattr(self.carrito, '_ticket_regalo_pendiente', None)
+                    logging.info(
+                        f"Ticket regalo {regalo['codigo']} canjeado en devolución {ticket_id}")
+            except Exception:
+                logging.exception('Error marcando ticket regalo como canjeado')
 
             # Finalizar modo devolución tras éxito
             try:

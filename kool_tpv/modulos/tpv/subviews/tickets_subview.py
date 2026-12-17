@@ -30,6 +30,29 @@ class TicketsSubView(CTkFrame):
             command=self._on_imprimir
         )
 
+        # Botón de ticket regalo: reimprime la venta sin precios, con
+        # código de barras y fecha límite de cambio.
+        self._icono_regalo = None
+        try:
+            from customtkinter import CTkImage
+            from PIL import Image
+            from kool_tpv.paths import ASSETS_DIR
+            icon_path = ASSETS_DIR / 'iconos' / 'icono_regalo.png'
+            if icon_path.exists():
+                pil_icon = Image.open(icon_path)
+                self._icono_regalo = CTkImage(
+                    light_image=pil_icon, dark_image=pil_icon, size=(18, 18))
+        except Exception:
+            self._icono_regalo = None
+
+        self.btn_regalo = ButtonFactory.create_button(
+            parent=self.header_frame,
+            text="REGALO",
+            style_key="mini_outline_clientes",
+            command=self._on_ticket_regalo,
+            image=self._icono_regalo
+        )
+
         from customtkinter import CTkEntry
 
         # Date pickers for filtering range (desde / hasta)
@@ -76,6 +99,7 @@ class TicketsSubView(CTkFrame):
         self.search_entry.pack(side="left", padx=10)
 
         self.btn_imprimir.pack(side="right", padx=10)
+        self.btn_regalo.pack(side="right", padx=(0, 4))
 
         
 
@@ -601,6 +625,148 @@ class TicketsSubView(CTkFrame):
                 logger.info('No se encontró texto para imprimir del ticket id=%s', ticket_id)
         except Exception:
             logger.exception('Error en proceso de impresión (TicketsSubView)')
+
+    # ------------------------------------------------------------------
+    def _on_ticket_regalo(self):
+        """Handler del botón REGALO: emite o reimprime el ticket regalo.
+
+        - Sin selección: aviso.
+        - Si la venta ya tiene un ticket regalo activo, se reimprime con
+          el MISMO código y la MISMA caducidad (reimprimir no reinicia el plazo).
+        - Si la venta superó el plazo configurado, se informa y no se emite.
+        - El modal previo siempre dice cuántos días quedan.
+        """
+        try:
+            root = self.winfo_toplevel()
+
+            nav = getattr(self.search_list, 'nav_list', None)
+            sel = nav.get_selected_data() if nav else None
+            if not sel:
+                from kool_tpv.utils.widgets.notificaciones import show_warning
+                show_warning(root, 'SELECCIONA UN TICKET PRIMERO')
+                return
+
+            ticket_id = sel.get('ticket_id') or sel.get('id')
+            try:
+                ticket_id = int(ticket_id)
+            except Exception:
+                return
+
+            from kool_tpv.modulos.ticket.ticket_regalo_service import TicketRegaloService
+            service = TicketRegaloService(self.db)
+
+            # Reutilizar el regalo activo si existe
+            regalo = None
+            for r in service.listar_por_ticket(ticket_id):
+                if r.get('estado_real') == 'activo':
+                    regalo = r
+                    break
+
+            if regalo is None:
+                restantes = service.dias_restantes_para(ticket_id)
+                if restantes is None:
+                    ToastWidget.show(root, 'TICKET NO ENCONTRADO', tipo='error')
+                    return
+                if restantes < 0:
+                    from kool_tpv.utils.dialogs import show_warning
+                    show_warning(
+                        root,
+                        'Ticket regalo no disponible',
+                        f'La venta tiene más de {service.dias_validez()} días: '
+                        'el plazo de cambio ya pasó.'
+                    )
+                    return
+
+                # Cajero que emite, para auditoría
+                cajero_nombre, usuario_id = '', None
+                try:
+                    carrito_service = getattr(self.view, 'carrito_service', None)
+                    cajero = carrito_service.get_cajero() if carrito_service else {}
+                    cajero_nombre = cajero.get('nombre') or ''
+                    usuario_id = cajero.get('id')
+                except Exception:
+                    pass
+
+                try:
+                    regalo = service.emitir(
+                        ticket_id, cajero=cajero_nombre, usuario_id=usuario_id)
+                    regalo = service.obtener_por_codigo(regalo['codigo'])
+                except Exception:
+                    logger.exception('Error emitiendo ticket regalo')
+                    ToastWidget.show(root, 'ERROR EMITIENDO EL TICKET REGALO', tipo='error')
+                    return
+
+            # Modal informativo con el tiempo que le queda
+            dias = regalo.get('dias_restantes', 0)
+            caducidad = str(regalo.get('fecha_caducidad') or '')[:10]
+            try:
+                caducidad = datetime.strptime(caducidad, '%Y-%m-%d').strftime('%d/%m/%Y')
+            except Exception:
+                pass
+            if dias == 0:
+                texto_dias = 'caduca HOY'
+            elif dias == 1:
+                texto_dias = 'queda 1 día'
+            else:
+                texto_dias = f'quedan {dias} días'
+
+            num_ticket = sel.get('num_ticket') or ticket_id
+            from kool_tpv.utils.dialogs import show_info
+            show_info(
+                root,
+                'Ticket regalo',
+                f'Se imprimirá el ticket regalo del ticket {num_ticket}.\n'
+                f'Válido hasta {caducidad} ({texto_dias}).\n'
+                'Pulsa OK para continuar.',
+                callback=lambda: self._ejecutar_impresion_regalo(ticket_id, regalo)
+            )
+
+        except Exception:
+            logger.exception('Error en _on_ticket_regalo')
+
+    def _ejecutar_impresion_regalo(self, ticket_id: int, regalo: dict):
+        """Genera el texto del ticket regalo y lo envía a impresión."""
+        try:
+            from kool_tpv.modulos.impresion.impresora_service import ImpresoraService
+
+            modo_impresion = 'texto'
+            printer_name = None
+            codepage = 'cp858'
+            try:
+                if self.db is not None:
+                    row = self.db.fetch_one("SELECT valor FROM configuracion WHERE clave = 'modo_impresion'")
+                    if row and row[0]:
+                        modo_impresion = row[0]
+                    row = self.db.fetch_one("SELECT valor FROM configuracion WHERE clave = 'printer_name'")
+                    if row and row[0]:
+                        printer_name = row[0]
+                    row = self.db.fetch_one("SELECT valor FROM configuracion WHERE clave = 'printer_codepage'")
+                    if row and row[0]:
+                        codepage = row[0]
+            except Exception:
+                logger.exception('Error leyendo configuración de impresión desde BD')
+
+            imp = ImpresoraService(
+                db=self.db,
+                imprimir_en_consola=True,
+                modo_impresion=modo_impresion,
+                codepage=codepage
+            )
+            texto = imp.generar_ticket_regalo_desde_id(ticket_id, regalo)
+
+            if texto:
+                try:
+                    imp._imprimir_texto_generico(texto, {'num_ticket': ticket_id}, printer_name)
+                except Exception:
+                    logger.exception('Error enviando ticket regalo a impresión')
+                    ToastWidget.show(self.winfo_toplevel(), 'ERROR AL IMPRIMIR EL TICKET REGALO', tipo='error')
+                    return
+                ToastWidget.show(self.winfo_toplevel(), 'TICKET REGALO IMPRESO', tipo='success')
+            else:
+                ToastWidget.show(self.winfo_toplevel(), 'NO SE PUDO GENERAR EL TICKET REGALO', tipo='error')
+
+        except Exception:
+            logger.exception('Error en _ejecutar_impresion_regalo')
 
     def _cierre_z_check_permisos(self):
         """Verificar permiso de cierre y obtener datos del cajero.

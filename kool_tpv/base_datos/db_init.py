@@ -717,6 +717,41 @@ def initialize_database(db_path: str) -> None:
 			except Exception:
 				pass
 
+		# Migración 072: tickets regalo — documento volátil con código de
+		# barras propio (EAN-13 interno, prefijo 97) que permite cambios sin
+		# mostrar precios. Cuelga de tickets, tiene caducidad contada desde
+		# la fecha de la venta (no de cada impresión) y estado propio.
+		try:
+			db.connection.execute('''
+				CREATE TABLE IF NOT EXISTS tickets_regalo (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					codigo TEXT NOT NULL UNIQUE,
+					ticket_id INTEGER NOT NULL REFERENCES tickets(id),
+					fecha_emision DATETIME DEFAULT CURRENT_TIMESTAMP,
+					fecha_caducidad TEXT NOT NULL,
+					estado TEXT NOT NULL DEFAULT 'activo',
+					usuario_id INTEGER,
+					cajero TEXT,
+					fecha_uso TEXT,
+					num_ticket_uso TEXT
+				)
+			''')
+			db.connection.execute(
+				'CREATE INDEX IF NOT EXISTS idx_tickets_regalo_codigo ON tickets_regalo(codigo)')
+			db.connection.execute(
+				'CREATE INDEX IF NOT EXISTS idx_tickets_regalo_ticket ON tickets_regalo(ticket_id)')
+			# Días de validez por defecto, editable desde configuración
+			db.connection.execute(
+				"INSERT OR IGNORE INTO configuracion (clave, valor) VALUES ('ticket_regalo_dias', '30')")
+			db.connection.commit()
+			logging.info('Migración 072 (tickets_regalo) aplicada')
+		except Exception:
+			logging.exception('Error aplicando migración 072')
+			try:
+				db.connection.rollback()
+			except Exception:
+				pass
+
 		# Check existence
 		existing = []
 		try:

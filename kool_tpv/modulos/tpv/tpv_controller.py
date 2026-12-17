@@ -258,6 +258,44 @@ class TpvController:
                         ToastWidget.show(self.view, "ERROR AL APLICAR DESCUENTO", tipo='error')
                     return
 
+            # 1b. ¿Es un ticket regalo (prefijo 97)?
+            if code.startswith('97'):
+                from kool_tpv.modulos.ticket.ticket_regalo_service import TicketRegaloService
+                from kool_tpv.utils.widgets.notificaciones import ToastWidget
+
+                regalo_service = TicketRegaloService(self.db)
+                ok, regalo, motivo = regalo_service.es_canjeable(code)
+
+                if not ok:
+                    ToastWidget.show(self.view, motivo, tipo='error')
+                    return
+
+                # Válido: se ata al carrito; la devolución que lo complete
+                # lo marcará como canjeado. Si no se usa, sigue vivo.
+                carrito = getattr(self.view, 'carrito_service', None)
+                if carrito is not None:
+                    setattr(carrito, '_ticket_regalo_pendiente', regalo)
+
+                # Mostrar la venta original en el visor (los precios solo
+                # los ve el cajero; el papel del cliente no los lleva)
+                try:
+                    self.show_ticket(int(regalo['ticket_id']))
+                except Exception:
+                    logger.exception('Error mostrando la venta del ticket regalo')
+
+                dias = regalo.get('dias_restantes', 0)
+                if dias == 0:
+                    txt_dias = 'CADUCA HOY'
+                elif dias == 1:
+                    txt_dias = 'QUEDA 1 DÍA'
+                else:
+                    txt_dias = f'QUEDAN {dias} DÍAS'
+                ToastWidget.show(
+                    self.view,
+                    f'TICKET REGALO VÁLIDO — {txt_dias}',
+                    tipo='success')
+                return
+
             # 2. Flujo normal: buscar producto
             from kool_tpv.base_datos.producto_service import ProductoService
             producto_service = ProductoService(self.db)
