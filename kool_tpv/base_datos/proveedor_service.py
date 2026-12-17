@@ -9,32 +9,31 @@ class ProveedorService:
     def __init__(self, db):
         self.db = db
 
+    # Columnas leídas en los listados/fichas — se piden y se mapean por nombre,
+    # nunca por posición, para que el orden de la tabla no rompa nada.
+    _COLUMNAS = (
+        'id', 'nombre', 'que_vende', 'nif_cif', 'iva_intracom', 'dir_fiscal',
+        'dir_envio', 'email', 'telefono', 'forma_pago', 'persona_comercial',
+        'telefono_comercial', 'email_comercial', 'web', 'notas', 'mapeo_csv',
+        'mapeo_colores', 'mapeo_tallas', 'mapeo_variantes', 'es_produccion'
+    )
+
+    @classmethod
+    def _row_a_proveedor(cls, row):
+        """Convertir una fila (en el orden de _COLUMNAS) a dict de proveedor."""
+        p = dict(zip(cls._COLUMNAS, row))
+        for k, v in p.items():
+            if v is None:
+                p[k] = '' if k != 'mapeo_csv' else None
+        p['es_produccion'] = p['es_produccion'] or 0
+        return p
+
     def get_all_proveedores(self):
         """Obtener todos los proveedores."""
         try:
-            query = "SELECT * FROM proveedores ORDER BY nombre ASC"
+            query = f"SELECT {', '.join(self._COLUMNAS)} FROM proveedores ORDER BY nombre ASC"
             rows = self.db.fetch_all(query)
-            proveedores = []
-            for r in rows or []:
-                proveedores.append({
-                    'id': r[0],
-                    'nombre': r[1] or '',
-                    'que_vende': r[2] or '',
-                    'nif_cif': r[3] or '',
-                    'iva_intracom': r[4] or '',
-                    'dir_fiscal': r[5] or '',
-                    'dir_envio': r[6] or '',
-                    'email': r[7] or '',
-                    'telefono': r[8] or '',
-                    'forma_pago': r[9] or '',
-                    'persona_comercial': r[10] or '',
-                    'telefono_comercial': r[11] or '',
-                    'email_comercial': r[12] or '',
-                    'web': r[13] or '',
-                    'notas': r[14] or '',
-                    'es_produccion': r[20] if len(r) > 20 else 0
-                })
-            return proveedores
+            return [self._row_a_proveedor(r) for r in rows or []]
         except Exception:
             logging.exception('Error obteniendo proveedores')
             return []
@@ -42,29 +41,10 @@ class ProveedorService:
     def get_proveedores_con_mapeos(self):
         """Obtener proveedores marcados como de producción."""
         try:
-            query = "SELECT * FROM proveedores WHERE es_produccion = 1 ORDER BY nombre ASC"
+            query = (f"SELECT {', '.join(self._COLUMNAS)} FROM proveedores "
+                     "WHERE es_produccion = 1 ORDER BY nombre ASC")
             rows = self.db.fetch_all(query)
-            proveedores = []
-            for r in rows or []:
-                proveedores.append({
-                    'id': r[0],
-                    'nombre': r[1] or '',
-                    'que_vende': r[2] or '',
-                    'nif_cif': r[3] or '',
-                    'iva_intracom': r[4] or '',
-                    'dir_fiscal': r[5] or '',
-                    'dir_envio': r[6] or '',
-                    'email': r[7] or '',
-                    'telefono': r[8] or '',
-                    'forma_pago': r[9] or '',
-                    'persona_comercial': r[10] or '',
-                    'telefono_comercial': r[11] or '',
-                    'email_comercial': r[12] or '',
-                    'web': r[13] or '',
-                    'notas': r[14] or '',
-                    'es_produccion': r[20] if len(r) > 20 else 0
-                })
-            return proveedores
+            return [self._row_a_proveedor(r) for r in rows or []]
         except Exception:
             logging.exception('Error obteniendo proveedores de producción')
             return []
@@ -79,31 +59,9 @@ class ProveedorService:
             dict con datos del proveedor o None si no existe
         """
         try:
-            query = "SELECT * FROM proveedores WHERE id = ?"
+            query = f"SELECT {', '.join(self._COLUMNAS)} FROM proveedores WHERE id = ?"
             row = self.db.fetch_one(query, (proveedor_id,))
-
-            if not row:
-                return None
-
-            return {
-                'id': row[0],
-                'nombre': row[1] or '',
-                'que_vende': row[2] or '',
-                'nif_cif': row[3] or '',
-                'iva_intracom': row[4] or '',
-                'dir_fiscal': row[5] or '',
-                'dir_envio': row[6] or '',
-                'email': row[7] or '',
-                'telefono': row[8] or '',
-                'forma_pago': row[9] or '',
-                'persona_comercial': row[10] or '',
-                'telefono_comercial': row[11] or '',
-                'email_comercial': row[12] or '',
-                'web': row[13] or '',
-                'notas': row[14] or '',
-                'mapeo_csv': row[15] or None,
-                'es_produccion': row[20] if len(row) > 20 else 0
-            }
+            return self._row_a_proveedor(row) if row else None
         except Exception:
             logging.exception(f'Error obteniendo proveedor {proveedor_id}')
             return None
