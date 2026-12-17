@@ -137,10 +137,25 @@ class ProveedoresUI:
         self.chk_produccion = ctk.CTkCheckBox(self.grid_frame, text='PRODUCCIÓN', text_color=self.colors['text'], font=lbl_font)
         self.chk_produccion.grid(row=8, column=6, columnspan=2, sticky='w', padx=6, pady=6)
 
-        # Fila 9: Chips area
-        self.grid_frame.grid_rowconfigure(9, weight=1)
+        # Fila 9: línea separadora entre datos y búsqueda/chips
+        separador = ctk.CTkFrame(
+            self.grid_frame,
+            height=2,
+            fg_color=self.colors.get('border', self.colors.get('primary'))
+        )
+        separador.grid(row=9, column=0, columnspan=8, sticky='ew', padx=6, pady=(4, 8))
+
+        # Fila 10: buscador de proveedores
+        ctk.CTkLabel(self.grid_frame, text='BUSCAR:', text_color=self.colors.get('accent', self.colors['text']), font=lbl_font).grid(row=10, column=0, sticky='w', padx=6, pady=6)
+        from kool_tpv.utils.widgets.searchable_combo import SearchableCombo
+        self.cb_buscar = SearchableCombo(self.grid_frame, placeholder='Buscar proveedor', width=260)
+        self.cb_buscar.grid(row=10, column=1, columnspan=7, sticky='w', padx=6, pady=6)
+        self.cb_buscar.entry.bind('<<SearchableComboSelected>>', self._on_buscar_seleccion)
+
+        # Fila 11: Chips area
+        self.grid_frame.grid_rowconfigure(11, weight=1)
         self.chips_frame = ctk.CTkScrollableFrame(self.grid_frame, fg_color=self.colors.get('background', COLOR_BG_TERMINAL))
-        self.chips_frame.grid(row=9, column=0, columnspan=8, sticky='nsew', padx=6, pady=6)
+        self.chips_frame.grid(row=11, column=0, columnspan=8, sticky='nsew', padx=6, pady=6)
 
         # Footer buttons (desde config)
         self.footer = ctk.CTkFrame(self.container, fg_color='transparent')
@@ -214,6 +229,13 @@ class ProveedoresUI:
                     pass
             provs = self.service.get_all_proveedores()
             logging.info(f'ProveedoresUI: obtenidos {len(provs or [])} proveedores')
+
+            # Opciones del buscador
+            try:
+                self.cb_buscar.set_options([(p.get('id'), p.get('nombre') or '') for p in provs or []])
+            except Exception:
+                pass
+
             if not provs:
                 # show helpful placeholder so user sees empty state
                 try:
@@ -235,8 +257,7 @@ class ProveedoresUI:
                     style_key="chip_default"
                 )
                 btn.grid(row=row, column=col, padx=5, pady=5, sticky='nsew')
-                btn.bind('<Button-1>', lambda e, btn=btn: self._select_chip(btn))
-                btn.bind('<Double-Button-1>', lambda e, prov=p: self._load_proveedor_into_form(prov))
+                btn.bind('<Button-1>', lambda e, btn=btn, prov=p: self._on_chip_click(btn, prov))
                 setattr(btn, '_prov_data', p)
         except Exception:
             logging.exception('Error cargando chips de proveedores')
@@ -256,6 +277,23 @@ class ProveedoresUI:
 
         except Exception:
             logging.exception("Error aplicando estilos de selección de chip")
+
+    def _on_chip_click(self, btn, prov):
+        """Un clic en un chip: seleccionarlo y cargar el proveedor."""
+        try:
+            self._select_chip(btn)
+            self._load_proveedor_into_form(prov)
+        except Exception:
+            logging.exception('Error en clic de chip proveedor')
+
+    def _on_buscar_seleccion(self, event=None):
+        """Al elegir un proveedor en el buscador: cargarlo y seleccionar su chip."""
+        try:
+            prov_id = self.cb_buscar.get_id()
+            if prov_id:
+                self.cargar_proveedor(prov_id)
+        except Exception:
+            logging.exception('Error seleccionando proveedor en buscador')
 
     def _load_proveedor_into_form(self, prov: dict):
         try:
