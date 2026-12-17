@@ -65,7 +65,12 @@ Memoria entre sesiones. Actualización: 2026-11-14, rama `windows-beta`. Máximo
 - Validez: `configuracion.ticket_regalo_dias` (30). Botón REGALO en TicketsSubView
   emite/reimprime con modal de días restantes; venta > plazo → no emite.
 - `VentaRegaloTicketGenerator` = venta sin precios + {{BARCODE}}; textos
-  configurables: ticket_header/footer_regalo, ticket_regalo_texto.
+  100% en configuracion (migr. 073-074): header/footer_regalo + ticket_regalo_texto,
+  editables en CONFIG->IMPRESION->TEXTOS (tipo 'regalo' con campo extra y preview).
+- Cabecera genérica (impresora_service) usa shop_name/fiscal_* si faltan las claves
+  ticket_nombre_negocio/direccion/nif, que nunca se escriben (claves muertas).
+- Botón REGALO en la barra de navegación de tickets (la de filtros lo dejaba con
+  ancho 0 en ventanas estrechas — bug de pack side=right en Tk).
 - Escáner '97' (tpv_controller) valida y ata `_ticket_regalo_pendiente` al carrito;
   `confirmar_devolucion` lo marca canjeado (un solo uso); cancelar devolución lo suelta.
 
