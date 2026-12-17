@@ -339,9 +339,11 @@ class ProveedoresUI:
             logging.exception('Error limpiando formulario proveedores')
 
     def save(self):
+        from kool_tpv.utils.widgets.notificaciones import show_success, show_warning, show_error
         try:
             nombre = self.e_nombre.get().strip()
             if not nombre:
+                show_warning(self.container, 'EL NOMBRE ES OBLIGATORIO')
                 return
 
             data = {
@@ -375,24 +377,48 @@ class ProveedoresUI:
                 ok = self.service.save_proveedor(**data)
 
             if ok:
+                if id_val:
+                    show_success(self.container, 'PROVEEDOR ACTUALIZADO')
+                else:
+                    show_success(self.container, 'PROVEEDOR GUARDADO')
                 self.clear()
                 self._load_proveedores()
+            else:
+                show_error(self.container, 'ERROR AL GUARDAR EL PROVEEDOR')
         except Exception:
             logging.exception('Error guardando proveedor')
+            show_error(self.container, 'ERROR AL GUARDAR EL PROVEEDOR')
 
     def delete(self):
+        from kool_tpv.utils.widgets.notificaciones import show_success, show_warning, show_error
+        from kool_tpv.utils.dialogs.helpers import show_warning as dlg_warning
         try:
             id_text = self.e_id.get()
             id_val = int(id_text) if id_text else None
             if not id_val:
+                show_warning(self.container, 'SELECCIONA UN PROVEEDOR PARA ELIMINAR')
+                return
+
+            nombre = self.e_nombre.get().strip() or 'este proveedor'
+            confirmado = dlg_warning(
+                self.container,
+                'ELIMINAR PROVEEDOR',
+                f'¿Eliminar el proveedor "{nombre}"?\nEsta acción no se puede deshacer.',
+                confirm=True
+            )
+            if not confirmado:
                 return
 
             ok = self.service.delete_proveedor(id_val)
             if ok:
+                show_success(self.container, 'PROVEEDOR ELIMINADO')
                 self.clear()
                 self._load_proveedores()
+            else:
+                show_error(self.container, 'ERROR AL ELIMINAR EL PROVEEDOR')
         except Exception:
             logging.exception('Error eliminando proveedor')
+            show_error(self.container, 'ERROR AL ELIMINAR EL PROVEEDOR')
 
     def _abrir_web(self):
         try:
