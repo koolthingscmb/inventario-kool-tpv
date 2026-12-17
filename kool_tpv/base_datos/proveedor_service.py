@@ -161,6 +161,25 @@ class ProveedorService:
             logging.exception('Error actualizando proveedor')
             return False
 
+    def contar_asociaciones(self, prov_id):
+        """Número de productos y albaranes que dependen del proveedor.
+
+        Returns:
+            dict {'productos': int, 'albaranes': int}
+        """
+        try:
+            row_p = self.db.fetch_one(
+                "SELECT COUNT(*) FROM productos WHERE proveedor_id = ?", (prov_id,))
+            row_a = self.db.fetch_one(
+                "SELECT COUNT(*) FROM albaranes WHERE proveedor_id = ?", (prov_id,))
+            return {
+                'productos': row_p[0] if row_p else 0,
+                'albaranes': row_a[0] if row_a else 0,
+            }
+        except Exception:
+            logging.exception(f'Error contando asociaciones del proveedor {prov_id}')
+            return {'productos': 0, 'albaranes': 0}
+
     def delete_proveedor(self, prov_id):
         """Eliminar proveedor."""
         try:

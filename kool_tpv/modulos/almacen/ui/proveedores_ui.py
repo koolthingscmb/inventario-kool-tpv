@@ -425,6 +425,23 @@ class ProveedoresUI:
                 return
 
             nombre = self.e_nombre.get().strip() or 'este proveedor'
+
+            # No permitir borrar si tiene productos o albaranes asociados
+            asoc = self.service.contar_asociaciones(id_val)
+            partes = []
+            if asoc['productos']:
+                partes.append(f"{asoc['productos']} productos")
+            if asoc['albaranes']:
+                partes.append(f"{asoc['albaranes']} albaranes")
+            if partes:
+                dlg_warning(
+                    self.container,
+                    'NO SE PUEDE ELIMINAR',
+                    f'El proveedor "{nombre}" tiene {" y ".join(partes)} asociados.\n'
+                    'Elimínalo solo si no tiene nada vinculado.'
+                )
+                return
+
             confirmado = dlg_warning(
                 self.container,
                 'ELIMINAR PROVEEDOR',
