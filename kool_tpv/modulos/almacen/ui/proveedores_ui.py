@@ -346,6 +346,28 @@ class ProveedoresUI:
                 show_warning(self.container, 'EL NOMBRE ES OBLIGATORIO')
                 return
 
+            id_text0 = self.e_id.get().strip()
+            try:
+                excluir_id = int(id_text0) if id_text0 else None
+            except ValueError:
+                excluir_id = None
+
+            similares = self.service.buscar_similares(nombre, excluir_id=excluir_id)
+            if similares and similares[0]['nivel'] == 'igual':
+                show_error(self.container, 'YA EXISTE UN PROVEEDOR CON ESE NOMBRE')
+                return
+            if similares:
+                from kool_tpv.utils.dialogs.helpers import show_warning as dlg_warning
+                nombres = ', '.join(s['nombre'] for s in similares[:3])
+                confirmado = dlg_warning(
+                    self.container,
+                    'PROVEEDOR PARECIDO',
+                    f'Ya existen proveedores parecidos: {nombres}.\n¿Guardar de todos modos?',
+                    confirm=True
+                )
+                if not confirmado:
+                    return
+
             data = {
                 'nombre': nombre,
                 'que_vende': self.e_que_vende.get().strip(),

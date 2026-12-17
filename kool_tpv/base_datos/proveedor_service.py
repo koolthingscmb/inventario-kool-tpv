@@ -1,5 +1,8 @@
 """Servicio de proveedores - CRUD completo."""
 import logging
+import re
+import unicodedata
+from difflib import SequenceMatcher
 
 
 class ProveedorService:
@@ -167,6 +170,49 @@ class ProveedorService:
         except Exception:
             logging.exception('Error eliminando proveedor')
             return False
+
+    @staticmethod
+    def _normalizar_nombre(nombre):
+        """Mayúsculas, sin tildes, sin signos y sin espacios dobles."""
+        t = unicodedata.normalize('NFKD', nombre or '')
+        t = ''.join(ch for ch in t if not unicodedata.combining(ch))
+        t = re.sub(r'[^A-Z0-9 ]', ' ', t.upper())
+        return ' '.join(t.split())
+
+    def buscar_similares(self, nombre, excluir_id=None):
+        """Proveedores con nombre igual o parecido al dado.
+
+        Devuelve lista de dicts {id, nombre, nivel} donde nivel es
+        'igual' (mismo nombre normalizado) o 'parecido' (muy similar o
+        uno contenido en el otro). Ordenada: iguales primero.
+        """
+        try:
+            objetivo = self._normalizar_nombre(nombre)
+            if not objetivo:
+                return []
+
+            similares = []
+            for p in self.get_all_proveedores():
+                if excluir_id is not None and p.get('id') == excluir_id:
+                    continue
+                norm = self._normalizar_nombre(p.get('nombre'))
+                if not norm:
+                    continue
+                if norm == objetivo:
+                    nivel = 'igual'
+                elif (len(norm) >= 4 and norm in objetivo) or \
+                     (len(objetivo) >= 4 and objetivo in norm) or \
+                     SequenceMatcher(None, objetivo, norm).ratio() >= 0.80:
+                    nivel = 'parecido'
+                else:
+                    continue
+                similares.append({'id': p.get('id'), 'nombre': p.get('nombre'), 'nivel': nivel})
+
+            similares.sort(key=lambda s: 0 if s['nivel'] == 'igual' else 1)
+            return similares
+        except Exception:
+            logging.exception('Error buscando proveedores similares')
+            return []
 
     def get_mapeo_csv(self, proveedor_id):
         """Obtener configuración de mapeo CSV del proveedor.
