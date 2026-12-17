@@ -276,12 +276,21 @@ class TpvController:
                 if carrito is not None:
                     setattr(carrito, '_ticket_regalo_pendiente', regalo)
 
-                # Mostrar la venta original en el visor (los precios solo
-                # los ve el cajero; el papel del cliente no los lleva)
+                # Abrir la pantalla de TICKETS y mostrar ahí la venta
+                # original: al salir de esa pantalla el visor se cierra
+                # solo, en vez de quedar clavado sobre el TPV.
                 try:
-                    self.show_ticket(int(regalo['ticket_id']))
+                    from kool_tpv.modulos.tpv.button_action_mapper import _open_tickets_guarded
+                    from kool_tpv.modulos.tpv.subviews.tickets_subview import TicketsSubView
+                    _open_tickets_guarded(self.view)
+                    # Mostrar el visor solo si la subvista de tickets quedó
+                    # abierta (el cajero puede no tener permiso_tickets)
+                    stack = getattr(self.view, '_subview_stack', None) or []
+                    top_view = stack[-1].get('view') if stack else None
+                    if isinstance(top_view, TicketsSubView):
+                        self.show_ticket(int(regalo['ticket_id']))
                 except Exception:
-                    logger.exception('Error mostrando la venta del ticket regalo')
+                    logger.exception('Error abriendo la venta del ticket regalo')
 
                 dias = regalo.get('dias_restantes', 0)
                 if dias == 0:
