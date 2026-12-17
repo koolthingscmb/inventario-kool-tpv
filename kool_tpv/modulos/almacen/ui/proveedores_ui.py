@@ -373,16 +373,19 @@ class ProveedoresUI:
 
             if id_val:
                 ok = self.service.update_proveedor(id_val, **data)
+                proveedor_id = id_val if ok else None
             else:
-                ok = self.service.save_proveedor(**data)
+                proveedor_id = self.service.crear_proveedor(**data)
+                ok = proveedor_id is not None
 
             if ok:
                 if id_val:
                     show_success(self.container, 'PROVEEDOR ACTUALIZADO')
                 else:
                     show_success(self.container, 'PROVEEDOR GUARDADO')
-                self.clear()
                 self._load_proveedores()
+                # Dejar el proveedor guardado cargado y seleccionado
+                self.cargar_proveedor(proveedor_id)
             else:
                 show_error(self.container, 'ERROR AL GUARDAR EL PROVEEDOR')
         except Exception:

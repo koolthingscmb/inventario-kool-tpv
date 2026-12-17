@@ -105,25 +105,37 @@ class ProveedorService:
             logging.exception(f'Error obteniendo proveedor {proveedor_id}')
             return None
 
-    def save_proveedor(self, nombre, que_vende='', nif_cif='', iva_intracom='', 
-                       dir_fiscal='', dir_envio='', email='', telefono='', 
-                       forma_pago='', persona_comercial='', telefono_comercial='', 
-                       email_comercial='', web='', notas='', es_produccion=0):
-        """Crear nuevo proveedor."""
+    def crear_proveedor(self, nombre, que_vende='', nif_cif='', iva_intracom='',
+                        dir_fiscal='', dir_envio='', email='', telefono='',
+                        forma_pago='', persona_comercial='', telefono_comercial='',
+                        email_comercial='', web='', notas='', es_produccion=0):
+        """Crear nuevo proveedor. Devuelve el ID creado o None si falla."""
         try:
-            query = """INSERT INTO proveedores 
-                       (nombre, que_vende, nif_cif, iva_intracom, dir_fiscal, dir_envio, 
-                        email, telefono, forma_pago, persona_comercial, telefono_comercial, 
-                        email_comercial, web, notas, es_produccion) 
+            query = """INSERT INTO proveedores
+                       (nombre, que_vende, nif_cif, iva_intracom, dir_fiscal, dir_envio,
+                        email, telefono, forma_pago, persona_comercial, telefono_comercial,
+                        email_comercial, web, notas, es_produccion)
                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"""
-            self.db.execute_query(query, (nombre, que_vende, nif_cif, iva_intracom, 
-                                         dir_fiscal, dir_envio, email, telefono, 
-                                         forma_pago, persona_comercial, telefono_comercial, 
+            cur = self.db.execute_query(query, (nombre, que_vende, nif_cif, iva_intracom,
+                                         dir_fiscal, dir_envio, email, telefono,
+                                         forma_pago, persona_comercial, telefono_comercial,
                                          email_comercial, web, notas, es_produccion))
-            return True
+            return cur.lastrowid
         except Exception:
             logging.exception('Error guardando proveedor')
-            return False
+            return None
+
+    def save_proveedor(self, nombre, que_vende='', nif_cif='', iva_intracom='',
+                       dir_fiscal='', dir_envio='', email='', telefono='',
+                       forma_pago='', persona_comercial='', telefono_comercial='',
+                       email_comercial='', web='', notas='', es_produccion=0):
+        """Crear nuevo proveedor. Devuelve True/False (compatibilidad)."""
+        return self.crear_proveedor(
+            nombre, que_vende, nif_cif, iva_intracom,
+            dir_fiscal, dir_envio, email, telefono,
+            forma_pago, persona_comercial, telefono_comercial,
+            email_comercial, web, notas, es_produccion
+        ) is not None
 
     def update_proveedor(self, prov_id, nombre, que_vende='', nif_cif='', iva_intracom='', 
                         dir_fiscal='', dir_envio='', email='', telefono='', 
