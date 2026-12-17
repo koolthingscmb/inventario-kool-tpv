@@ -51,5 +51,13 @@ Memoria entre sesiones. Actualización: 2026-11-14, rama `windows-beta`. Máximo
   UI EQUIVALENCIAS = nombre oficial -> palabras por comas (ej. `manga shonen` bajo Shonen).
 - Fragilidad: Panini Queue-it, Azeta reCAPTCHA, Ivrea AJAX (usa sitemap). Credenciales nunca en logs.
 
+## Almacén / Proveedores (dic-2026)
+- ProveedoresUI: toasts en guardar/eliminar, confirmación de borrado (bloqueado si tiene
+  productos o albaranes), aviso de duplicados/parecidos (`buscar_similares`), buscador
+  SearchableCombo, CONSULTAR ALBARANES abre `show_consultar` filtrado (back_callback
+  mantiene el filtro al volver del detalle). Service lee columnas por NOMBRE (`_COLUMNAS`).
+- Alta rápida: `services/producto_rapido_service.py` (SKU=EAN o generado, stock 0) la usan
+  el importador CSV y `crear_producto_rapido_dialog.py` (EAN desconocido en Entrada Manual).
+
 ## Deuda conocida
 - crear_producto_ui grande; tests de base no verdes; openai sin usar; docs antiguos. No tocar sin permiso.
