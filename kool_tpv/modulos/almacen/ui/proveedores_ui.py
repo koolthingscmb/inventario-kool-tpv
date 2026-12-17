@@ -431,7 +431,33 @@ class ProveedoresUI:
             logging.exception('Error abriendo web proveedor')
 
     def _mostrar_albaranes(self):
-        logging.info('Función CONSULTAR ALBARANES - pendiente implementar')
+        """Abrir consulta de albaranes filtrada por el proveedor cargado."""
+        from kool_tpv.utils.widgets.notificaciones import show_warning, show_error
+        try:
+            id_text = self.e_id.get().strip()
+            if not id_text:
+                show_warning(self.container, 'SELECCIONA UN PROVEEDOR PRIMERO')
+                return
+
+            try:
+                prov_id = int(id_text)
+            except ValueError:
+                logging.error('ID proveedor no válido en _mostrar_albaranes')
+                return
+
+            nombre_prov = self.e_nombre.get().strip() or ''
+
+            if getattr(self, 'owner', None) and hasattr(self.owner, 'show_consultar'):
+                try:
+                    self.owner.show_consultar(proveedor_id=prov_id, proveedor_nombre=nombre_prov)
+                except Exception:
+                    logging.exception(f'Error llamando owner.show_consultar para {prov_id}')
+                    show_error(self.container, 'NO SE PUEDE ABRIR LA CONSULTA DE ALBARANES')
+            else:
+                logging.warning('ProveedoresUI: owner no disponible para show_consultar')
+                show_error(self.container, 'NO SE PUEDE ABRIR LA CONSULTA DE ALBARANES')
+        except Exception:
+            logging.exception('Error en _mostrar_albaranes')
 
     def _editar_mapeo_csv(self):
         """Abrir editor de mapeo CSV delegando al owner."""

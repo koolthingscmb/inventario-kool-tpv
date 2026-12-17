@@ -576,15 +576,30 @@ class AlmacenView(BaseModuleView):
         except Exception:
             logging.exception('Error abriendo importar albarán en AlmacenView')
 
-    def show_consultar(self):
-        """Sub-vista de albaranes: push show_albaranes al stack."""
-        self._nav_stack.append(lambda: self.show_albaranes())
+    def show_consultar(self, proveedor_id=None, proveedor_nombre=''):
+        """Sub-vista de albaranes: push show_albaranes al stack.
+
+        Si llega proveedor_id (desde PROVEEDORES), la consulta se abre filtrada
+        por ese proveedor y el retorno vuelve a la ficha del proveedor.
+        """
+        if proveedor_id:
+            self._nav_stack.append(lambda: self.show_proveedores(proveedor_id))
+        else:
+            self._nav_stack.append(lambda: self.show_albaranes())
         try:
             from .ui.albaranes.consultar_albaran import ConsultarAlbaranUI
             try:
-                consultar_ui = ConsultarAlbaranUI(self.central_area, db=self.db, owner=self, keyboard_manager=self.keyboard_mgr)
+                consultar_ui = ConsultarAlbaranUI(
+                    self.central_area, db=self.db, owner=self,
+                    keyboard_manager=self.keyboard_mgr,
+                    proveedor_id=proveedor_id,
+                    proveedor_nombre=proveedor_nombre
+                )
                 if self.set_central_content(consultar_ui):
-                    self.actualizar_ruta('ALBARANES / CONSULTAR', callbacks=self.breadcrumb_callbacks)
+                    ruta = 'ALBARANES / CONSULTAR'
+                    if proveedor_nombre:
+                        ruta += f': {proveedor_nombre}'
+                    self.actualizar_ruta(ruta, callbacks=self.breadcrumb_callbacks)
                     logging.info('Abriendo consultar albaranes...')
             except Exception:
                 logging.exception('Error instanciando ConsultarAlbaranUI en show_consultar')

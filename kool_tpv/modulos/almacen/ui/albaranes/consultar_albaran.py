@@ -21,11 +21,14 @@ from kool_tpv.utils.keyboard_nav_mixin import KeyboardNavigableMixin
 
 
 class ConsultarAlbaranUI(KeyboardNavigableMixin):
-    def __init__(self, parent, db=None, owner=None, keyboard_manager=None, module_name: str = 'almacen'):
+    def __init__(self, parent, db=None, owner=None, keyboard_manager=None, module_name: str = 'almacen',
+                 proveedor_id: Optional[int] = None, proveedor_nombre: str = ''):
         KeyboardNavigableMixin.__init__(self)
         self.parent = parent
         self.db = db
         self.owner = owner
+        self._proveedor_id_inicial = proveedor_id
+        self._proveedor_nombre_inicial = proveedor_nombre
         self.keyboard_mgr = keyboard_manager
         self.module_name = module_name
         self.albaran_service = AlbaranService(db)
@@ -131,6 +134,16 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
 
         # Cargar opciones proveedor
         self._load_proveedores()
+
+        # Si se abre desde un proveedor concreto: preseleccionarlo y quitar el
+        # filtro de fechas para que se vea todo su histórico
+        if self._proveedor_id_inicial:
+            try:
+                self.cb_proveedor.set_by_id(int(self._proveedor_id_inicial))
+                self.date_desde.clear()
+                self.date_hasta.clear()
+            except Exception:
+                logging.exception('Error preseleccionando proveedor en ConsultarAlbaranUI')
 
         # Registrar widgets navegables para KeyboardNavigableMixin
         try:
@@ -263,7 +276,14 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
             alb_id = data.get('_id') if data.get('_id') is not None else data.get('ID')
             if self.owner and hasattr(self.owner, 'show_entrada_manual'):
                 try:
-                    self.owner.show_entrada_manual(albaran_id=alb_id)
+                    # Si la consulta venía filtrada por proveedor, al volver del
+                    # detalle se reabre esta misma consulta con ese proveedor
+                    back_cb = None
+                    if self._proveedor_id_inicial:
+                        pid = self._proveedor_id_inicial
+                        pnom = self._proveedor_nombre_inicial
+                        back_cb = lambda: self.owner.show_consultar(proveedor_id=pid, proveedor_nombre=pnom)
+                    self.owner.show_entrada_manual(albaran_id=alb_id, back_callback=back_cb)
                 except Exception:
                     logging.exception('Error llamando a show_entrada_manual desde ConsultarAlbaranUI')
         except Exception:
