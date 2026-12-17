@@ -30,29 +30,6 @@ class TicketsSubView(CTkFrame):
             command=self._on_imprimir
         )
 
-        # Botón de ticket regalo: reimprime la venta sin precios, con
-        # código de barras y fecha límite de cambio.
-        self._icono_regalo = None
-        try:
-            from customtkinter import CTkImage
-            from PIL import Image
-            from kool_tpv.paths import ASSETS_DIR
-            icon_path = ASSETS_DIR / 'iconos' / 'icono_regalo.png'
-            if icon_path.exists():
-                pil_icon = Image.open(icon_path)
-                self._icono_regalo = CTkImage(
-                    light_image=pil_icon, dark_image=pil_icon, size=(18, 18))
-        except Exception:
-            self._icono_regalo = None
-
-        self.btn_regalo = ButtonFactory.create_button(
-            parent=self.header_frame,
-            text="REGALO",
-            style_key="mini_outline_clientes",
-            command=self._on_ticket_regalo,
-            image=self._icono_regalo
-        )
-
         from customtkinter import CTkEntry
 
         # Date pickers for filtering range (desde / hasta)
@@ -99,7 +76,6 @@ class TicketsSubView(CTkFrame):
         self.search_entry.pack(side="left", padx=10)
 
         self.btn_imprimir.pack(side="right", padx=10)
-        self.btn_regalo.pack(side="right", padx=(0, 4))
 
         
 
@@ -132,6 +108,32 @@ class TicketsSubView(CTkFrame):
 
         self.lbl_fecha = CTkLabel(self.nav_frame, text="")
         self.lbl_fecha.pack(side='left', padx=4, fill='x', expand=True)
+
+        # Botón de ticket regalo: reimprime la venta sin precios, con
+        # código de barras y fecha límite de cambio. Va en la barra de
+        # navegación porque la cabecera de filtros se queda sin espacio
+        # en ventanas estrechas (el botón quedaba con ancho cero).
+        self._icono_regalo = None
+        try:
+            from customtkinter import CTkImage
+            from PIL import Image
+            from kool_tpv.paths import ASSETS_DIR
+            icon_path = ASSETS_DIR / 'iconos' / 'icono_regalo.png'
+            if icon_path.exists():
+                pil_icon = Image.open(icon_path)
+                self._icono_regalo = CTkImage(
+                    light_image=pil_icon, dark_image=pil_icon, size=(18, 18))
+        except Exception:
+            self._icono_regalo = None
+
+        self.btn_regalo = ButtonFactory.create_button(
+            parent=self.nav_frame,
+            text="REGALO",
+            style_key="mini_outline_clientes",
+            command=self._on_ticket_regalo,
+            image=self._icono_regalo
+        )
+        self.btn_regalo.pack(side='right', padx=6)
 
         # Content area: left = list, right = ticket display
         self.list_frame = CTkFrame(self)
