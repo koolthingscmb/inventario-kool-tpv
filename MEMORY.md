@@ -59,5 +59,15 @@ Memoria entre sesiones. Actualización: 2026-11-14, rama `windows-beta`. Máximo
 - Alta rápida: `services/producto_rapido_service.py` (SKU=EAN o generado, stock 0) la usan
   el importador CSV y `crear_producto_rapido_dialog.py` (EAN desconocido en Entrada Manual).
 
+## Ticket regalo (dic-2026, migr. 072)
+- Tabla `tickets_regalo`: codigo EAN-13 prefijo 97, ticket_id, fecha_caducidad
+  (desde la VENTA, reimprimir no reinicia), estado activo/canjeado/anulado.
+- Validez: `configuracion.ticket_regalo_dias` (30). Botón REGALO en TicketsSubView
+  emite/reimprime con modal de días restantes; venta > plazo → no emite.
+- `VentaRegaloTicketGenerator` = venta sin precios + {{BARCODE}}; textos
+  configurables: ticket_header/footer_regalo, ticket_regalo_texto.
+- Escáner '97' (tpv_controller) valida y ata `_ticket_regalo_pendiente` al carrito;
+  `confirmar_devolucion` lo marca canjeado (un solo uso); cancelar devolución lo suelta.
+
 ## Deuda conocida
 - crear_producto_ui grande; tests de base no verdes; openai sin usar; docs antiguos. No tocar sin permiso.
