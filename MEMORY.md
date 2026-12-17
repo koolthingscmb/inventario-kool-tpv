@@ -73,6 +73,16 @@ Memoria entre sesiones. Actualización: 2026-11-14, rama `windows-beta`. Máximo
   ancho 0 en ventanas estrechas — bug de pack side=right en Tk).
 - Escáner '97' (tpv_controller) valida y ata `_ticket_regalo_pendiente` al carrito;
   `confirmar_devolucion` lo marca canjeado (un solo uso); cancelar devolución lo suelta.
+- PENDIENTE (idea del usuario, PAUSADA — retomar al volver): producto vendible
+  "Ticket Regalo". DECIDIDO: sirve para importe Y para artículo concreto; al
+  escanear canjea según tipo (importe -> descuenta como vale; artículo -> se
+  entrega a 0€); caducidad con clave propia `regalo_dias`. Diseño propuesto:
+  tabla `regalos` nueva (codigo EAN-13 prefijo 96, tipo, importe_cents |
+  producto_id, dedicatoria, ticket_id origen, estado), diálogo al añadir el
+  producto al carrito, generador propio con textos en configuracion.
+  PREGUNTAS SIN RESPONDER: 1) importe con saldo parcial o un solo uso;
+  2) artículo exacto o admite cambio de talla; 3) dedicatoria con nombre del
+  regalante o texto fijo; 4) días por defecto de `regalo_dias` (propuesto 90).
 
 ## Deuda conocida
 - crear_producto_ui grande; tests de base no verdes; openai sin usar; docs antiguos. No tocar sin permiso.
