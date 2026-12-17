@@ -1069,18 +1069,15 @@ class ImportarAlbaranUI:
         busqueda_view.pack(fill='both', expand=True)
 
     def _on_crear_todos_productos(self):
-        """Crear todos los productos en la base de datos usando el repository."""
+        """Crear todos los productos en la base de datos."""
         try:
-            from kool_tpv.modulos.almacen.producto_repository import ProductoRepository
-
             completados = [d for d in self._productos_data.values() if d['completado']]
             if not completados:
                 self._mostrar_error('No hay productos completados para crear')
                 return
 
-            logger.info(f'Creando {len(completados)} productos en la BD via repository...')
+            logger.info(f'Creando {len(completados)} productos en la BD...')
 
-            repo = ProductoRepository(self.db)
             creados = 0
 
             for data in completados:
@@ -1097,40 +1094,25 @@ class ImportarAlbaranUI:
                     continue
 
                 try:
-                    # Usar cantidad_final (con conversión aplicada) como stock
-                    stock_producto = data.get('cantidad_final', 1)
-
                     # Obtener proveedor_id de la cabecera
                     proveedor_id = getattr(self, '_cabecera_data', {}).get('proveedor_id')
 
-                    # SKU: usar EAN si existe (único worldwide), si no generar al guardar
-                    ean = data.get('ean', '').strip()
-                    if ean:
-                        sku_final = ean
-                    else:
-                        # Generar SKU ahora (en BD) para que vea los anteriores ya insertados
-                        cat_nombre = next((c[1] for c in self._categorias if c[0] == data['categoria']), '')
-                        tipo_nombre = next((t[1] for t in self._tipos if t[0] == data['tipo']), '')
-                        sku_final = generate_sku(self.db, cat_nombre, tipo_nombre, data['nombre'])
-
-                    # Usar guardar_producto_completo del repository con force_insert
-                    # IMPORTANTE: Creamos el producto con stock 0 para que el albarán
-                    # sea quien sume el stock y genere el log de movimiento (stock_movements).
-                    producto_id = repo.guardar_producto_completo(
+                    # Alta rápida compartida: SKU = EAN (o generado) y stock 0
+                    # (el stock lo suma el albarán con su movimiento).
+                    from kool_tpv.modulos.almacen.services.producto_rapido_service import ProductoRapidoService
+                    cat_nombre = next((c[1] for c in self._categorias if c[0] == data['categoria']), '')
+                    tipo_nombre = next((t[1] for t in self._tipos if t[0] == data['tipo']), '')
+                    producto_id = ProductoRapidoService(self.db).crear(
                         nombre=data['nombre'],
-                        nombre_boton=data['nombre'][:20],
-                        sku=sku_final,
+                        ean=data.get('ean', ''),
+                        coste=data.get('coste', 0),
+                        tipo_iva=data['tipo_iva'],
+                        pvp=data.get('pvp', 0),
                         categoria_id=data['categoria'],
                         tipo_id=data['tipo'],
                         proveedor_id=proveedor_id,
-                        iva=data['tipo_iva'],
-                        stock_actual=0,
-                        stock_min=0,
-                        activo=1,
-                        pvp=data.get('pvp', 0),
-                        coste=data.get('coste', 0),
-                        codigos_barras=[data['ean']],
-                        force_insert=True,
+                        categoria_nombre=cat_nombre,
+                        tipo_nombre=tipo_nombre,
                     )
                     # Guardar el ID del producto creado para las líneas del albarán
                     data['producto_id'] = producto_id

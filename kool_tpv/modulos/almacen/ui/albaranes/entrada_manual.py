@@ -508,11 +508,60 @@ class EntradaManualUI:
                     self.e_nombre.configure(state='readonly')
                 except Exception:
                     pass
-                self.e_coste.delete(0, 'end')
-                self.e_coste.insert(0, '0.00')
                 self._current_producto = None
+                self._ofrecer_alta_rapida(ean)
         except Exception:
             logging.exception('Error escaneando EAN')
+
+    def _ofrecer_alta_rapida(self, ean):
+        """EAN no existe: ofrecer crear el producto sin salir de la pantalla."""
+        try:
+            from kool_tpv.utils.dialogs.helpers import show_warning as dlg_warning
+            crear = dlg_warning(
+                self.container,
+                'PRODUCTO NO EXISTE',
+                f'El EAN {ean} no está dado de alta.\n¿Crear el producto ahora?',
+                confirm=True
+            )
+            if not crear:
+                return
+
+            try:
+                coste_linea = float(self.e_coste.get().replace(',', '.') or 0)
+            except (ValueError, AttributeError):
+                coste_linea = 0.0
+
+            from kool_tpv.modulos.almacen.ui.albaranes.crear_producto_rapido_dialog import CrearProductoRapidoDialog
+            dlg = CrearProductoRapidoDialog(
+                self.container,
+                db=self.db,
+                ean=ean,
+                coste=coste_linea,
+                proveedor_id=self.cb_proveedor.get_id(),
+                module_name=self.module_name
+            )
+            dlg.wait_window()
+
+            prod = getattr(dlg, 'result', None)
+            if not prod:
+                return
+
+            # Producto creado: cargarlo en la línea como si se hubiera encontrado
+            self._current_producto = prod
+            try:
+                self.e_nombre.configure(state='normal')
+                self.e_nombre.delete(0, 'end')
+                self.e_nombre.insert(0, prod['nombre'])
+                self.e_nombre.configure(state='readonly')
+            except Exception:
+                pass
+            self.e_coste.delete(0, 'end')
+            self.e_coste.insert(0, f"{prod['coste']:.2f}")
+            ToastWidget.show(self.container, f'Producto "{prod["nombre"]}" creado', tipo='success')
+            self._recalc_importe()
+            self.e_uds.focus_set()
+        except Exception:
+            logging.exception('Error en alta rápida de producto')
 
     def _map_line_to_row(self, line: dict) -> dict:
         try:
