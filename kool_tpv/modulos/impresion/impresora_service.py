@@ -177,6 +177,32 @@ class ImpresoraService:
                         config[clave_config] = row[0]
                 except Exception:
                     pass  # Usar fallback para esta clave
+
+            # Datos fiscales reales (CONFIG → GENERAL) como fallback cuando
+            # las claves ticket_* no existen: evita imprimir el texto de
+            # ejemplo de fábrica en cabeceras genéricas.
+            _ejemplo = {
+                'nombre_negocio': 'KOOL DREAMS',
+                'direccion': 'C/ Ejemplo 123, Ciudad',
+                'nif': 'NIF: 00000000A',
+            }
+            fiscal_map = {
+                'nombre_negocio': 'shop_name',
+                'direccion': 'fiscal_address',
+                'nif': 'fiscal_nif',
+            }
+            for clave_config, clave_fiscal in fiscal_map.items():
+                if config.get(clave_config) != _ejemplo[clave_config]:
+                    continue
+                try:
+                    row = self.db.fetch_one(
+                        "SELECT valor FROM configuracion WHERE clave = ?",
+                        (clave_fiscal,)
+                    )
+                    if row and row[0]:
+                        config[clave_config] = row[0]
+                except Exception:
+                    pass
         except Exception:
             logging.exception('Error cargando configuración de ticket desde BD')
 

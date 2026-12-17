@@ -87,13 +87,11 @@ class VentaRegaloTicketGenerator(BaseTicketGenerator):
         lines.append('{{BOLD_ON}}' + caducidad.center(self.WIDTH) + '{{BOLD_OFF}}')
         lines.append(self.DOUBLE_DIVIDER)
 
-        # 5. Texto explicativo configurable con fallback
+        # 5. Texto explicativo (solo si está configurado; ningún texto
+        # de negocio vive en el código)
         texto = config.get('ticket_regalo_texto')
         if texto:
             lines.extend(self._render_template(texto, context))
-        else:
-            lines.append('Presenta este ticket para cambios.'.center(self.WIDTH))
-            lines.append('Sin él no se admiten cambios.'.center(self.WIDTH))
 
         # 6. Código de barras escaneable
         if codigo:

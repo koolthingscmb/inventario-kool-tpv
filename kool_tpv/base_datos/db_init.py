@@ -752,6 +752,42 @@ def initialize_database(db_path: str) -> None:
 			except Exception:
 				pass
 
+		# Migración 073: plantillas propias del ticket regalo, editables
+		# igual que ticket_header_venta/footer_venta. INSERT OR IGNORE
+		# respeta cualquier texto que el usuario ya haya personalizado.
+		try:
+			db.connection.execute(
+				"INSERT OR IGNORE INTO configuracion (clave, valor) "
+				"VALUES ('ticket_header_regalo', 'KOOL DREAMS\nUn regalo para ti')")
+			db.connection.execute(
+				"INSERT OR IGNORE INTO configuracion (clave, valor) "
+				"VALUES ('ticket_footer_regalo', 'Solo válido para cambios\npresentando este ticket.')")
+			db.connection.commit()
+			logging.info('Migración 073 (plantillas ticket regalo) aplicada')
+		except Exception:
+			logging.exception('Error aplicando migración 073')
+			try:
+				db.connection.rollback()
+			except Exception:
+				pass
+
+		# Migración 074: texto explicativo del ticket regalo como clave
+		# de configuración (editable); el generador ya no lleva el texto
+		# literal en el código.
+		try:
+			db.connection.execute(
+				"INSERT OR IGNORE INTO configuracion (clave, valor) "
+				"VALUES ('ticket_regalo_texto', 'Presenta este ticket para cambios.\n"
+				"Sin él no se admiten cambios.')")
+			db.connection.commit()
+			logging.info('Migración 074 (texto ticket regalo) aplicada')
+		except Exception:
+			logging.exception('Error aplicando migración 074')
+			try:
+				db.connection.rollback()
+			except Exception:
+				pass
+
 		# Check existence
 		existing = []
 		try:

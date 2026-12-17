@@ -15,6 +15,7 @@ from kool_tpv.utils.font_loader import get_font
 from kool_tpv.modulos.impresion.venta_ticket_generator import VentaTicketGenerator
 from kool_tpv.modulos.impresion.cierre_ticket_generator import CierreTicketGenerator
 from kool_tpv.modulos.impresion.nivel_ticket_generator import NivelTicketGenerator
+from kool_tpv.modulos.impresion.venta_regalo_ticket_generator import VentaRegaloTicketGenerator
 from kool_tpv.utils.widgets.notificaciones import ToastWidget
 
 
@@ -33,10 +34,11 @@ class TextosPlantillaUI(PaginaConVisor):
 
     def __init__(self, parent, db, module_name: str = 'config'):
         # Preparar datos antes del constructor base
-        self.tipos_ticket = ['venta', 'devolucion', 'cierre', 'nivel']
+        self.tipos_ticket = ['venta', 'devolucion', 'cierre', 'nivel', 'regalo']
         self.venta_gen = VentaTicketGenerator()
         self.cierre_gen = CierreTicketGenerator()
         self.nivel_gen = NivelTicketGenerator()
+        self.regalo_gen = VentaRegaloTicketGenerator()
 
         # Inicializar plantilla (esto llamará a _build_header/_build_grid/_build_footer)
         super().__init__(parent, db=db, module_name='config')
@@ -197,6 +199,25 @@ class TextosPlantillaUI(PaginaConVisor):
         )
         # No empaquetar aún, se muestra/oculta según el tipo
 
+        # Label + Entry Texto Regalo (solo para regalo)
+        self.label_regalo_texto = ctk.CTkLabel(
+            grid_content,
+            text='TEXTO (bajo la fecha de caducidad):',
+            font=get_font('label', module='config'),
+            text_color=self.colors.get('text')
+        )
+        self.entry_regalo_texto = ctk.CTkTextbox(
+            grid_content,
+            width=400,
+            height=100,
+            fg_color=self.colors.get('background'),
+            text_color=self.colors.get('text'),
+            border_color=self.colors.get('primary'),
+            border_width=2,
+            font=get_font('entry', module='config')
+        )
+        # No empaquetar aún, se muestra/oculta según el tipo
+
         # Cargar valores iniciales
         try:
             self._cargar_valores()
@@ -248,6 +269,7 @@ class TextosPlantillaUI(PaginaConVisor):
         footer_val = ""
         camisetas_val = ""
         sin_recompensa_val = ""
+        regalo_texto_val = ""
 
         if self.db:
             try:
@@ -290,6 +312,16 @@ class TextosPlantillaUI(PaginaConVisor):
             except Exception:
                 pass
 
+            try:
+                row = self.db.fetch_one(
+                    "SELECT valor FROM configuracion WHERE clave = ?",
+                    ('ticket_regalo_texto',)
+                )
+                if row and row[0]:
+                    regalo_texto_val = str(row[0])
+            except Exception:
+                pass
+
         try:
             self.entry_header.delete('1.0', 'end')
             self.entry_header.insert('1.0', header_val)
@@ -302,6 +334,9 @@ class TextosPlantillaUI(PaginaConVisor):
 
             self.entry_sin_recompensa.delete('1.0', 'end')
             self.entry_sin_recompensa.insert('1.0', sin_recompensa_val)
+
+            self.entry_regalo_texto.delete('1.0', 'end')
+            self.entry_regalo_texto.insert('1.0', regalo_texto_val)
         except Exception:
             logging.exception('Error actualizando widgets en _cargar_valores')
 
@@ -327,14 +362,26 @@ class TextosPlantillaUI(PaginaConVisor):
         except Exception:
             pass
 
+        # Mostrar/ocultar campo texto regalo según tipo
+        try:
+            if tipo == 'regalo':
+                self.label_regalo_texto.pack(anchor='w', pady=(20, 6))
+                self.entry_regalo_texto.pack(fill='both', expand=True, pady=(0, 0))
+            else:
+                self.label_regalo_texto.pack_forget()
+                self.entry_regalo_texto.pack_forget()
+        except Exception:
+            pass
+
     def _on_guardar(self):
         """Guardar header, footer, cuidado camisetas y sin_recompensa en BD."""
         header_text = self.entry_header.get('1.0', 'end').rstrip('\n')
         footer_text = self.entry_footer.get('1.0', 'end').rstrip('\n')
         camisetas_text = self.entry_camisetas.get('1.0', 'end').rstrip('\n')
         sin_recompensa_text = self.entry_sin_recompensa.get('1.0', 'end').rstrip('\n')
+        regalo_texto_text = self.entry_regalo_texto.get('1.0', 'end').rstrip('\n')
 
-        if not header_text and not footer_text and not camisetas_text and not sin_recompensa_text:
+        if not header_text and not footer_text and not camisetas_text and not sin_recompensa_text and not regalo_texto_text:
             from kool_tpv.utils.widgets.notificaciones import show_warning
             show_warning(self.container, 'No hay información para guardar')
             return
@@ -368,6 +415,12 @@ class TextosPlantillaUI(PaginaConVisor):
                 ('ticket_nivel_sin_recompensa', sin_recompensa_text)
             )
 
+            # Guardar texto regalo (clave global, no por tipo)
+            self.db.execute_query(
+                "INSERT OR REPLACE INTO configuracion (clave, valor) VALUES (?, ?)",
+                ('ticket_regalo_texto', regalo_texto_text)
+            )
+
             ToastWidget.show(self.parent, 'Textos guardados', tipo='success')
         except Exception:
             logging.exception('Error guardando textos')
@@ -381,6 +434,7 @@ class TextosPlantillaUI(PaginaConVisor):
         footer_text = self.entry_footer.get('1.0', 'end').rstrip('\n')
         camisetas_text = self.entry_camisetas.get('1.0', 'end').rstrip('\n')
         sin_recompensa_text = self.entry_sin_recompensa.get('1.0', 'end').rstrip('\n')
+        regalo_texto_text = self.entry_regalo_texto.get('1.0', 'end').rstrip('\n')
 
         header_key = f"ticket_header_{tipo}"
         footer_key = f"ticket_footer_{tipo}"
@@ -397,6 +451,10 @@ class TextosPlantillaUI(PaginaConVisor):
         # Incluir texto sin_recompensa en el preview de nivel
         if tipo == 'nivel' and sin_recompensa_text:
             config_preview['ticket_nivel_sin_recompensa'] = sin_recompensa_text
+
+        # Incluir texto explicativo en el preview de regalo
+        if tipo == 'regalo' and regalo_texto_text:
+            config_preview['ticket_regalo_texto'] = regalo_texto_text
 
         # Contexto mock
         mock = {
@@ -448,6 +506,24 @@ class TextosPlantillaUI(PaginaConVisor):
                     'total_acumulado': mock['total_acumulado']
                 }
                 texto = self.nivel_gen.generate(config_preview, nivel_data)
+            elif tipo == 'regalo':
+                regalo_ticket_data = {
+                    'fecha': mock['fecha'],
+                    'hora': mock['hora'],
+                    'cajero': 'DEMO',
+                    'num_ticket': mock['num_ticket']
+                }
+                regalo_data = {
+                    'codigo': '9700000000000',
+                    'fecha_caducidad': '2026-01-31'
+                }
+                items = [
+                    {'cantidad': 1, 'nombre': 'Producto de ejemplo'},
+                    {'cantidad': 2, 'nombre': 'Otro artículo demo'}
+                ]
+                texto = self.regalo_gen.generate(
+                    config_preview, regalo_ticket_data, items, regalo_data
+                )
 
             self.update_visor(texto or 'Sin contenido')
         except Exception:
