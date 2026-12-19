@@ -129,15 +129,18 @@ class ProduccionConsultarAlbaranesUI:
     def _editar_albaran(self, albaran_id):
         if not albaran_id: return
         if self.owner and hasattr(self.owner, 'show_entrada_manual_produccion'):
+            # Al salir del albarán se vuelve a este listado del proveedor
+            pid, pnom = self.proveedor_id, self.proveedor_nombre
             self.owner.show_entrada_manual_produccion(
-                proveedor_id=self.proveedor_id,
-                proveedor_nombre=self.proveedor_nombre,
-                albaran_id=albaran_id
+                proveedor_id=pid,
+                proveedor_nombre=pnom,
+                albaran_id=albaran_id,
+                back_callback=lambda: self.owner.show_consultar_albaranes(pid, pnom)
             )
 
     def _on_volver_click(self):
         if self.owner and hasattr(self.owner, 'show_proveedores'):
-            self.owner.show_proveedores()
+            self.owner.show_proveedores(proveedor_id=self.proveedor_id)
 
     def get_widget(self):
         return self.container

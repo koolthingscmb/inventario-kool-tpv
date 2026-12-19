@@ -29,13 +29,16 @@ logger = logging.getLogger(__name__)
 class ProduccionEntradaManualUI:
     """UI para introducir manualmente albaranes de materias primas."""
 
-    def __init__(self, parent, db=None, proveedor_id=None, proveedor_nombre='', owner=None, albaran_id=None):
+    def __init__(self, parent, db=None, proveedor_id=None, proveedor_nombre='', owner=None, albaran_id=None,
+                 back_callback=None):
         self.parent = parent
         self.db = db
         self.proveedor_id = proveedor_id
         self.proveedor_nombre = proveedor_nombre
         self.owner = owner
         self.albaran_id = albaran_id
+        # Destino de VOLVER/Esc; sin él se vuelve a la ficha del proveedor
+        self.back_callback = back_callback
         
         self._last_tipo_id = None
         self._last_var_id = None
@@ -66,10 +69,6 @@ class ProduccionEntradaManualUI:
         
         if self.albaran_id:
             self._cargar_albaran_existente()
-        
-        # Handler para ESC
-        self._esc_handler = lambda e: self._on_volver_click()
-        self._bind_esc_recursive(self.container)
         
         # Foco inicial en Tipo
         self.container.after(100, lambda: self.combo_tipo.entry.focus_set())
@@ -742,7 +741,7 @@ class ProduccionEntradaManualUI:
                         num_albaran=num_albaran,
                         proveedor_id=self.proveedor_id,
                         fecha=fecha,
-                        tipo='ENTRADA_PROD',
+                        tipo=AlbaranService.TIPO_PRODUCCION,
                         lineas=lineas_albaran,
                         totales=totales,
                         usuario_id=usuario_id,
@@ -873,13 +872,10 @@ class ProduccionEntradaManualUI:
         disable_frame_focus(self.container)
 
     def _on_volver_click(self):
-        if self.owner and hasattr(self.owner, 'show_proveedores'):
+        if self.back_callback:
+            self.back_callback()
+        elif self.owner and hasattr(self.owner, 'show_proveedores'):
             self.owner.show_proveedores(proveedor_id=self.proveedor_id)
-
-    def _bind_esc_recursive(self, widget):
-        widget.bind('<Escape>', self._esc_handler)
-        for child in widget.winfo_children():
-            self._bind_esc_recursive(child)
 
     def get_widget(self):
         return self.container

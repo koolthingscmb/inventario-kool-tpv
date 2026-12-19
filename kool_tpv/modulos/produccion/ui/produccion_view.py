@@ -355,8 +355,12 @@ class ProduccionView(BaseModuleView):
 		except Exception:
 			logging.exception('Error abriendo importador de albarán en ProduccionView')
 
-	def show_entrada_manual_produccion(self, proveedor_id=None, proveedor_nombre='', albaran_id=None):
-		"""Mostrar entrada manual de albarán para producción."""
+	def show_entrada_manual_produccion(self, proveedor_id=None, proveedor_nombre='', albaran_id=None,
+	                                   back_callback=None):
+		"""Mostrar entrada manual de albarán para producción.
+
+		`back_callback`: a dónde vuelve VOLVER/Esc; sin él, a la ficha del proveedor.
+		"""
 		try:
 			from kool_tpv.modulos.produccion.ui.subvistas.proveedores.produccion_entrada_manual import ProduccionEntradaManualUI
 			for w in list(self.central_area.winfo_children()):
@@ -368,7 +372,8 @@ class ProduccionView(BaseModuleView):
 				proveedor_id=proveedor_id,
 				proveedor_nombre=proveedor_nombre,
 				owner=self,
-				albaran_id=albaran_id
+				albaran_id=albaran_id,
+				back_callback=back_callback
 			)
 			widget = entrada_ui.get_widget()
 			widget._volver = entrada_ui._on_volver_click
@@ -398,6 +403,7 @@ class ProduccionView(BaseModuleView):
 				owner=self
 			)
 			widget = consultar_ui.get_widget()
+			widget._volver = consultar_ui._on_volver_click
 			widget.pack(fill='both', expand=True)
 			self.actualizar_ruta(f'PRODUCCIÓN / PROVEEDORES / ALBARANES: {proveedor_nombre}')
 			logging.info(f'Consultando albaranes de proveedor {proveedor_id} ({proveedor_nombre})...')
