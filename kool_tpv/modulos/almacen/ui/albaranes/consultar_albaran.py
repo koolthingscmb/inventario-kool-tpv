@@ -22,7 +22,8 @@ from kool_tpv.utils.keyboard_nav_mixin import KeyboardNavigableMixin
 
 class ConsultarAlbaranUI(KeyboardNavigableMixin):
     def __init__(self, parent, db=None, owner=None, keyboard_manager=None, module_name: str = 'almacen',
-                 proveedor_id: Optional[int] = None, proveedor_nombre: str = ''):
+                 proveedor_id: Optional[int] = None, proveedor_nombre: str = '',
+                 filtros: Optional[dict] = None):
         KeyboardNavigableMixin.__init__(self)
         self.parent = parent
         self.db = db
@@ -38,6 +39,9 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
             self.colors = load_colors('almacen')
         except Exception:
             self.colors = {'text': COLOR_MATRIX, 'primary': COLOR_MATRIX, 'secondary': COLOR_MATRIX, 'accent': COLOR_MATRIX}
+        # Color identificativo de los albaranes de producción: el del propio
+        # módulo de producción (acento, legible sobre fondo oscuro)
+        self._color_produccion = load_colors('produccion').get('accent')
 
         self.container = ctk.CTkFrame(self.parent, fg_color=self.colors.get('background', COLOR_BG_TERMINAL))
 
@@ -145,6 +149,10 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
             except Exception:
                 logging.exception('Error preseleccionando proveedor en ConsultarAlbaranUI')
 
+        # Al volver del detalle de un albarán: restaurar los filtros que había
+        if filtros is not None:
+            self._restaurar_filtros(filtros)
+
         # Registrar widgets navegables para KeyboardNavigableMixin
         try:
             self.register_navigable_widget(self.cb_proveedor.entry)
@@ -191,6 +199,24 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
             logging.exception('Error cargando proveedores')
 
     # Preset date methods removed: use DatePickerEntry widgets instead
+
+    def _filtros_actuales(self) -> dict:
+        """Foto de los filtros en pantalla para poder restaurarlos al volver."""
+        return {
+            'proveedor_id': self.cb_proveedor.get_id(),
+            'desde': self.date_desde.get(),
+            'hasta': self.date_hasta.get(),
+        }
+
+    def _restaurar_filtros(self, filtros: dict):
+        """Reponer proveedor y fechas tal como estaban."""
+        try:
+            if filtros.get('proveedor_id'):
+                self.cb_proveedor.set_by_id(int(filtros['proveedor_id']))
+            self.date_desde.set(filtros.get('desde') or '')
+            self.date_hasta.set(filtros.get('hasta') or '')
+        except Exception:
+            logging.exception('Error restaurando filtros en ConsultarAlbaranUI')
 
     def _aplicar_filtros(self):
         """Ejecutar filtro y refrescar lista."""
@@ -255,17 +281,21 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
 
     def _map_albaran_to_row(self, albaran: dict) -> dict:
         try:
+            es_produccion = AlbaranService.es_de_produccion(albaran)
             mapped = {
                 'ID': str(albaran.get('id', '')),
                 'FECHA': albaran.get('fecha', ''),
                 'PROVEEDOR': albaran.get('proveedor_nombre', ''),
-                'TIPO': albaran.get('tipo', ''),
+                'TIPO': 'PRODUCCIÓN' if es_produccion else albaran.get('tipo', ''),
                 'CANT. PROD.': str(albaran.get('cant_productos', 0)),
                 'TOTAL NETO': f"{albaran.get('total_neto', 0.0):.2f}€",
                 'TOTAL IVA': f"{albaran.get('total_iva', 0.0):.2f}€",
                 'TOTAL': f"{albaran.get('total', 0.0):.2f}€",
-                '_id': albaran.get('id')
+                '_id': albaran.get('id'),
+                '_es_produccion': es_produccion
             }
+            if es_produccion and self._color_produccion:
+                mapped['_row_fg'] = self._color_produccion
             return mapped
         except Exception:
             logging.exception('Error mapeando albarán a row')
@@ -273,16 +303,23 @@ class ConsultarAlbaranUI(KeyboardNavigableMixin):
 
     def _on_double_click_row(self, data: dict):
         try:
+            if data.get('_es_produccion'):
+                # Su stock es de la matriz de producción: editarlo aquí lo
+                # guardaría sin tocar ese stock
+                from kool_tpv.utils.widgets.notificaciones import show_warning
+                show_warning(self.container, 'ALBARÁN DE PRODUCCIÓN: EDÍTALO DESDE PRODUCCIÓN → PROVEEDORES')
+                return
             alb_id = data.get('_id') if data.get('_id') is not None else data.get('ID')
             if self.owner and hasattr(self.owner, 'show_entrada_manual'):
                 try:
-                    # Si la consulta venía filtrada por proveedor, al volver del
-                    # detalle se reabre esta misma consulta con ese proveedor
-                    back_cb = None
-                    if self._proveedor_id_inicial:
-                        pid = self._proveedor_id_inicial
-                        pnom = self._proveedor_nombre_inicial
-                        back_cb = lambda: self.owner.show_consultar(proveedor_id=pid, proveedor_nombre=pnom)
+                    # Al volver del detalle se reabre esta misma consulta con
+                    # los mismos filtros (y el mismo origen, si venía de un proveedor)
+                    pid = self._proveedor_id_inicial
+                    pnom = self._proveedor_nombre_inicial
+                    filtros = self._filtros_actuales()
+                    back_cb = lambda: self.owner.show_consultar(
+                        proveedor_id=pid, proveedor_nombre=pnom, filtros=filtros
+                    )
                     self.owner.show_entrada_manual(albaran_id=alb_id, back_callback=back_cb)
                 except Exception:
                     logging.exception('Error llamando a show_entrada_manual desde ConsultarAlbaranUI')

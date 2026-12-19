@@ -7,6 +7,15 @@ from kool_tpv.modulos.almacen.albaran_repository import AlbaranRepository
 
 
 class AlbaranService:
+    # Tipo que graban los albaranes de PRODUCCIÓN -> PROVEEDORES. Su stock vive
+    # en la matriz de producción, así que solo ese módulo puede editarlos.
+    TIPO_PRODUCCION = 'ENTRADA_PROD'
+
+    @classmethod
+    def es_de_produccion(cls, albaran: dict) -> bool:
+        """True si el albarán pertenece al módulo de producción."""
+        return (albaran or {}).get('tipo') == cls.TIPO_PRODUCCION
+
     def __init__(self, db):
         self.db = db
         self.repo = AlbaranRepository(db)

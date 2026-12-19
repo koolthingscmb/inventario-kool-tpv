@@ -576,16 +576,19 @@ class AlmacenView(BaseModuleView):
         except Exception:
             logging.exception('Error abriendo importar albarán en AlmacenView')
 
-    def show_consultar(self, proveedor_id=None, proveedor_nombre=''):
+    def show_consultar(self, proveedor_id=None, proveedor_nombre='', filtros=None):
         """Sub-vista de albaranes: push show_albaranes al stack.
 
         Si llega proveedor_id (desde PROVEEDORES), la consulta se abre filtrada
         por ese proveedor y el retorno vuelve a la ficha del proveedor.
         """
-        if proveedor_id:
-            self._nav_stack.append(lambda: self.show_proveedores(proveedor_id))
-        else:
-            self._nav_stack.append(lambda: self.show_albaranes())
+        # Con `filtros` se está volviendo del detalle de un albarán: el destino
+        # de "volver" de la consulta sigue en la pila y no se apila otra vez
+        if filtros is None:
+            if proveedor_id:
+                self._nav_stack.append(lambda: self.show_proveedores(proveedor_id))
+            else:
+                self._nav_stack.append(lambda: self.show_albaranes())
         try:
             from .ui.albaranes.consultar_albaran import ConsultarAlbaranUI
             try:
@@ -593,7 +596,8 @@ class AlmacenView(BaseModuleView):
                     self.central_area, db=self.db, owner=self,
                     keyboard_manager=self.keyboard_mgr,
                     proveedor_id=proveedor_id,
-                    proveedor_nombre=proveedor_nombre
+                    proveedor_nombre=proveedor_nombre,
+                    filtros=filtros
                 )
                 if self.set_central_content(consultar_ui):
                     ruta = 'ALBARANES / CONSULTAR'
