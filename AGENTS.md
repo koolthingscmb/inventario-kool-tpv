@@ -62,6 +62,9 @@ repetir trabajo a mano y sin acciones destructivas ni sorpresas.
   `tipos_variantes.sync_web = 1` y `shopify_sync_active` está activo.
 - El teclado es global: `KeyboardManager` captura las flechas y `BarcodeService` el escáner. Los campos
   de texto nuevos deben convivir con ambos.
+- Esc es global (= botón Power, `main.py`). Ninguna pantalla debe enlazar su propio `<Escape>`: se
+  ejecuta además del global y deja la pantalla vacía. Para volver, cada subvista define su destino
+  (`widget._volver` en producción, `_nav_stack` en almacén) y el Power lo usa.
 - Windows: `pywin32` condicional, `duckduckgo` con import perezoso, `state('zoomed')` con alternativa.
 - Shopify (aprendido con pruebas reales):
   - `productSet` define el ESTADO COMPLETO de las listas: variantes y metacampos que no se reenvían, se BORRAN.
